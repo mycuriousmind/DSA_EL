@@ -1,0 +1,8 @@
+engine/build/
+api/.pytest_cache/
+api/__pycache__/
+web/node_modules/
+web/dist/
+*.pyc
+*.o
+*.exe
