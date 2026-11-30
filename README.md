@@ -18,5 +18,4 @@ make -C engine test
 ./scripts/test_all.sh
 ```
 
-Host processes, memory, and kernel resources are never accessed. Disk/file-system
-simulation, multicore scheduling, and real kernel integration are future scope.
+Host processes, memory, and kernel resources are never accessed. Disk/file-system simulation, multicore scheduling, and real kernel integration are future scope.
