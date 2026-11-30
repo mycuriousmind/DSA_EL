@@ -20,5 +20,7 @@ void queue_destroy(queue_t *queue);
 bool queue_enqueue(queue_t *queue, int value);
 bool queue_dequeue(queue_t *queue, int *out_value);
 bool queue_peek(const queue_t *queue, int *out_value);
+bool queue_remove_first(queue_t *queue, int value);
+void queue_visit(const queue_t *queue, void (*visitor)(int, void *), void *context);
 
 #endif

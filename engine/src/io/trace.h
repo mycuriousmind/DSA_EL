@@ -40,7 +40,9 @@ typedef enum {
     TRACE_REQUEST_DENIED,
     TRACE_RECOVERY_TERMINATE,
     TRACE_RECOVERY_PREEMPT,
-    TRACE_SHOWDOWN_OPERATION
+    TRACE_SHOWDOWN_OPERATION,
+    TRACE_QUEUE_DEMOTE,
+    TRACE_PRIORITY_BOOST
 } trace_event_t;
 
 const char *trace_event_name(trace_event_t event);

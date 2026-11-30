@@ -184,6 +184,7 @@ ALLOC ALLOC_FAIL FREE SPLIT MERGE PAGE_HIT PAGE_FAULT PAGE_EVICT
 EDGE_ADD EDGE_REMOVE DFS_PUSH DFS_VISIT DFS_POP CYCLE_FOUND
 WORK_UPDATE PROCESS_FINISH SAFE_SEQUENCE REQUEST_GRANTED REQUEST_DENIED
 RECOVERY_TERMINATE RECOVERY_PREEMPT SHOWDOWN_OPERATION
+QUEUE_DEMOTE PRIORITY_BOOST
 ```
 
 Scheduler results include `gantt: [{"pid":1,"kind":"PROCESS","start":0,"end":3}]`;
@@ -192,13 +193,61 @@ Scheduler results include `gantt: [{"pid":1,"kind":"PROCESS","start":0,"end":3}]
 ## 7. Determinism and scheduling rules
 
 Lower arrival time wins ties, then lower PID. Priority uses lower numeric value as
-higher priority. Simultaneous I/O completion is ordered by PID. A zero CPU burst is
+higher priority by default. Simultaneous I/O completion is ordered by arrival/PID. A zero CPU burst is
 completed without consuming a tick. Context-switch time is charged only when the CPU
 changes from one process to another and is represented in the Gantt output.
 
 Metrics use simulated time. Waiting is time in Ready, turnaround is termination minus
 arrival, response is first dispatch minus arrival, throughput is completed processes
 per makespan, and utilization is CPU process time divided by makespan.
+
+### Phase 3 scheduling and process endpoints
+
+Both modules accept action `simulate`. The process module also accepts
+`transition` with `input.from` and `input.to` (uppercase state names) and returns
+`result.allowed`. The CLI is split into a JSON parser and writer, a scheduling
+adapter, and a typed simulator (`sim_run`) with a synchronous snapshot callback.
+Snapshots borrow simulator state for the duration of the callback. The adapter
+buffers the response so an error never leaves a partial JSON document.
+
+Algorithms are `FCFS`, `SJF`, `SRTF`, `RR`, `PRIORITY`, `MLQ`, and `MLFQ`.
+Defaults are FCFS, quantum 2, nonpreemptive priority, lower-number-first priority,
+and zero context switch cost. `lower_is_higher` reverses priority order when false.
+SJF and SRTF rank the current CPU burst. MLQ uses `config.queues`, an array of
+`{"algorithm":"FCFS|RR|SJF|PRIORITY","quantum":2}` in strict priority order.
+The default is RR above FCFS. MLFQ uses `config.quanta` (default [2,4,8]) and
+`config.boost_interval` (default 0, disabled). Higher levels interrupt lower levels.
+An interrupted job rejoins its level behind waiting peers and retains the CPU time
+used toward its quantum. MLFQ keeps its level and used quantum across I/O, demotes
+on quantum exhaustion (including a burst ending at the quantum), and resets both
+on a boost. A boost orders ready jobs by previous queue order, highest level first,
+and puts the running job behind any ready jobs.
+Within FIFO service, release/requeue chronology precedes arrival/PID. Simultaneous
+initial arrivals and I/O completions are separately sorted by arrival/PID.
+
+`CREATE` uses `event.process` and sets arrival to the event time. Equal-time script
+actions are stable within two groups: terminate/priority actions run after I/O
+completions and before arrivals, and creates run after initial arrivals. PID reuse,
+missing live targets, and attempts to mutate a New process are traced denials.
+At a quantum boundary, new ready entries precede the expired job's requeue.
+An equal-key heap arrival does not interrupt a running process except when the
+arrival/PID tie-break ranks it ahead. I/O completion for a zero I/O burst occurs at
+the same simulated time. Idle gaps reset CPU ownership. During a context switch,
+arrivals and scripts still run, and the next dispatch is selected at the end.
+
+The result returns `algorithm`, `processes`, and `gantt`. Process records include
+`pid`, `arrival`, `priority`, `class`, `bursts`, `burst_index`, `remaining`,
+`level`, `state`, `cpu_time`, `io_time`, `waiting`, `turnaround`, `response`,
+and `termination` (`COMPLETED`, `SCRIPT`, or null). Unobserved response and
+turnaround are null. Global metrics report completed and terminated counts separately.
+Averages for waiting and turnaround include all terminated processes and response
+averages only include dispatched jobs. Utilization is a fraction in [0,1].
+Snapshots include PCB records, running PID or null, ready/waiting/terminated PID
+lists, and `queues` with the raw heap or ring layout and indices for playback.
+Each step has an optional `pid` inside its state. Snapshots are copied into JSON
+immediately. Limits are 64 total processes (including creates), 128 script events,
+31 bursts per process, 8 queue levels, 10,000 simulated ticks, and a 1 MiB request.
+An exceeded simulation horizon returns `INVALID_INPUT`.
 
 ## 8. Build and verification
 

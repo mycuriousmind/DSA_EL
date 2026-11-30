@@ -6,11 +6,14 @@ step snapshots; FastAPI transports JSON; React replays the trace.
 
 ## Current phase
 
-Phases 1 and 2 provide the stable design/build skeleton and the tested reusable C
-data-structure library. See `docs/DESIGN.md` for contracts and `docs/TESTING.md` for
-verification details.
+Phase 3 adds the scheduling and process CLI. It simulates seven CPU scheduling
+policies, I/O bursts, context-switch overhead, and timed process actions, with
+JSON snapshots for replay. See `docs/DESIGN.md` for contracts and `docs/TESTING.md`
+for the hand-worked fixtures.
 
 ## Build
+
+The C build requires GCC or Clang and Make. The CLI fixtures also use Python 3.
 
 ```sh
 make -C engine

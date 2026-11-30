@@ -10,7 +10,8 @@ const char *trace_event_name(trace_event_t event) {
         "PAGE_EVICT", "EDGE_ADD", "EDGE_REMOVE", "DFS_PUSH", "DFS_VISIT",
         "DFS_POP", "CYCLE_FOUND", "WORK_UPDATE", "PROCESS_FINISH",
         "SAFE_SEQUENCE", "REQUEST_GRANTED", "REQUEST_DENIED",
-        "RECOVERY_TERMINATE", "RECOVERY_PREEMPT", "SHOWDOWN_OPERATION"
+        "RECOVERY_TERMINATE", "RECOVERY_PREEMPT", "SHOWDOWN_OPERATION",
+        "QUEUE_DEMOTE", "PRIORITY_BOOST"
     };
     const unsigned int count = (unsigned int)(sizeof(names) / sizeof(names[0]));
     if ((unsigned int)event >= count) {

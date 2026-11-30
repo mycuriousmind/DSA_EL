@@ -80,3 +80,35 @@ bool queue_peek(const queue_t *queue, int *out_value) {
     }
     return true;
 }
+
+bool queue_remove_first(queue_t *queue, int value) {
+    queue_node_t *previous = NULL;
+    queue_node_t *node = queue->front;
+    while (node != NULL && node->value != value) {
+        previous = node;
+        node = node->next;
+        queue->metrics.node_visits++;
+        queue->metrics.comparisons++;
+    }
+    if (node == NULL) {
+        return false;
+    }
+    if (previous == NULL) {
+        return queue_dequeue(queue, NULL);
+    }
+    previous->next = node->next;
+    queue->metrics.pointer_moves++;
+    if (queue->back == node) {
+        queue->back = previous;
+        queue->metrics.pointer_moves++;
+    }
+    queue->size--;
+    free(node);
+    return true;
+}
+
+void queue_visit(const queue_t *queue, void (*visitor)(int, void *), void *context) {
+    for (const queue_node_t *node = queue->front; node != NULL; node = node->next) {
+        visitor(node->value, context);
+    }
+}

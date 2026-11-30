@@ -1,0 +1,66 @@
+{
+  "textbook": {
+    "processes": [
+      {"pid":1,"arrival":0,"bursts":[5],"priority":3,"class":1},
+      {"pid":2,"arrival":1,"bursts":[3],"priority":1,"class":0},
+      {"pid":3,"arrival":2,"bursts":[1],"priority":1,"class":0},
+      {"pid":4,"arrival":3,"bursts":[2],"priority":2,"class":1},
+      {"pid":5,"arrival":4,"bursts":[4],"priority":4,"class":0}
+    ],
+    "cases": [
+      {"config":{"algorithm":"FCFS"},"waiting":[0,4,6,6,7],"cpu":[[1,5],[2,3],[3,1],[4,2],[5,4]]},
+      {"config":{"algorithm":"SJF"},"waiting":[0,7,3,3,7],"cpu":[[1,5],[3,1],[4,2],[2,3],[5,4]]},
+      {"config":{"algorithm":"SRTF"},"waiting":[6,1,0,2,7],"cpu":[[1,1],[2,1],[3,1],[2,2],[4,2],[1,4],[5,4]]},
+      {"config":{"algorithm":"RR","quantum":2},"waiting":[8,8,2,4,7],"cpu":[[1,2],[2,2],[3,1],[1,2],[4,2],[5,2],[2,1],[1,1],[5,2]]},
+      {"config":{"algorithm":"RR","quantum":20},"waiting":[0,4,6,6,7],"cpu":[[1,5],[2,3],[3,1],[4,2],[5,4]]},
+      {"config":{"algorithm":"PRIORITY"},"waiting":[0,4,6,6,7],"cpu":[[1,5],[2,3],[3,1],[4,2],[5,4]]},
+      {"config":{"algorithm":"PRIORITY","preemptive":true},"waiting":[6,0,2,2,7],"cpu":[[1,1],[2,3],[3,1],[4,2],[1,4],[5,4]]},
+      {"config":{"algorithm":"MLQ","queues":[{"algorithm":"RR"},{"algorithm":"FCFS"}]},"waiting":[8,1,1,10,1],"cpu":[[1,1],[2,2],[3,1],[2,1],[5,4],[1,4],[4,2]]},
+      {"config":{"algorithm":"MLFQ","quanta":[2,4]},"waiting":[7,9,2,2,7],"cpu":[[1,2],[2,2],[3,1],[4,2],[5,2],[1,3],[2,1],[5,2]]}
+    ]
+  },
+  "edges": [
+    {
+      "name":"identical arrival, equal priority, zero burst, and idle gap",
+      "config":{"algorithm":"PRIORITY"},
+      "processes":[{"pid":2,"arrival":0,"bursts":[2]},{"pid":1,"arrival":0,"bursts":[0]},{"pid":3,"arrival":4,"bursts":[1]}],
+      "cpu":[[2,2],["IDLE",2],[3,1]],
+      "waiting":[0,0,0],
+      "dispatch":[1,2,3]
+    },
+    {
+      "name":"I/O and context switch overhead",
+      "config":{"context_switch_cost":1},
+      "processes":[{"pid":1,"arrival":0,"bursts":[1,2,1]},{"pid":2,"arrival":0,"bursts":[2]}],
+      "cpu":[[1,1],["CS",1],[2,2],["CS",1],[1,1]],
+      "waiting":[2,2],
+      "events_expected":[["IO_REQUEST",1,1],["IO_COMPLETE",1,3],["DISPATCH",1,5]]
+    },
+    {
+      "name":"mid-run create and terminate",
+      "config":{"algorithm":"SRTF"},
+      "processes":[{"pid":1,"arrival":0,"bursts":[8]}],
+      "events":[{"t":1,"action":"CREATE","process":{"pid":2,"bursts":[3]}},{"t":2,"action":"TERMINATE","pid":2}],
+      "cpu":[[1,1],[2,1],[1,7]],
+      "waiting":[1,0],
+      "events_expected":[["PROCESS_CREATE",2,1],["PREEMPT",1,1],["TERMINATE",2,2]]
+    },
+    {
+      "name":"priority update reorders a ready heap",
+      "config":{"algorithm":"PRIORITY","preemptive":true,"lower_is_higher":false},
+      "processes":[{"pid":1,"arrival":0,"priority":4,"bursts":[3]},{"pid":2,"arrival":0,"priority":3,"bursts":[1]}],
+      "events":[{"t":1,"action":"SET_PRIORITY","pid":2,"priority":5}],
+      "cpu":[[1,1],[2,1],[1,2]],
+      "waiting":[1,1],
+      "events_expected":[["PRIORITY_CHANGE",2,1],["PREEMPT",1,1]]
+    },
+    {
+      "name":"feedback demotion and periodic boost",
+      "config":{"algorithm":"MLFQ","quanta":[1,4],"boost_interval":3},
+      "processes":[{"pid":1,"arrival":0,"bursts":[4]},{"pid":2,"arrival":0,"bursts":[2]}],
+      "cpu":[[1,1],[2,1],[1,1],[2,1],[1,2]],
+      "waiting":[2,2],
+      "events_expected":[["QUEUE_DEMOTE",1,1],["QUEUE_DEMOTE",2,2],["PRIORITY_BOOST",null,3]]
+    }
+  ]
+}
