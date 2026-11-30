@@ -6,8 +6,9 @@ step snapshots; FastAPI transports JSON; React replays the trace.
 
 ## Current phase
 
-The design/build skeleton and reusable C data-structure library are under active
-construction. See `docs/DESIGN.md` for stable contracts.
+Phases 1 and 2 provide the stable design/build skeleton and the tested reusable C
+data-structure library. See `docs/DESIGN.md` for contracts and `docs/TESTING.md` for
+verification details.
 
 ## Build
 
