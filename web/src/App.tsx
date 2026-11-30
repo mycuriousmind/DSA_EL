@@ -8,6 +8,7 @@ import {
   type Algorithm, type Config, type Module, type ProcessInput, type ScriptEvent, type Simulation,
 } from './simulation'
 import { Metrics, PidChip, ProcessTable, Queues, Timeline } from './Visuals'
+import { ResourceWorkbench, type ResourceModule } from './resources/ResourceWorkbench'
 
 const StateDiagram = lazy(() => import('./StateDiagram'))
 const TimingChart = lazy(() => import('./TimingChart'))
@@ -46,6 +47,7 @@ function workloads(rows: Draft[], config: Config): ProcessInput[] {
 
 function App() {
   const [module, setModule] = useState<Module>('scheduling')
+  const [resourceModule, setResourceModule] = useState<ResourceModule | null>(null)
   const [sampleKey, setSampleKey] = useState<SampleKey>('staggered')
   const [config, setConfig] = useState<Config>(initialConfig)
   const [quanta, setQuanta] = useState('2, 4, 8')
@@ -111,13 +113,13 @@ function App() {
   const step = steps[index]
   const last = Math.max(0, steps.length - 1)
   useEffect(() => {
-    if (!playing || index >= last) return
+    if (!playing || resourceModule !== null || index >= last) return
     const timer = window.setTimeout(() => {
       setIndex(index + 1)
       if (index + 1 >= last) setPlaying(false)
     }, 460 / speed)
     return () => window.clearTimeout(timer)
-  }, [playing, index, last, speed])
+  }, [playing, index, last, speed, resourceModule])
 
   function markEdited() {
     setEdited(true)
@@ -210,11 +212,19 @@ function App() {
       <nav aria-label="Simulator modules">
         <p className="nav-label">Modules</p>
         {navItems.map(({ id, label, icon: Icon }) => {
-          const available = id === 'scheduling' || id === 'process'
-          return <button key={id} className={'nav-item ' + (module === id ? 'nav-active' : '')}
-            type="button" disabled={!available} aria-current={module === id ? 'page' : undefined}
-            onClick={() => available && id !== module && choose(id, id === 'process' ? 'io' : 'staggered')}>
-            <Icon size={17} /><span>{label}</span>{!available && <small>Later</small>}
+          const active = (resourceModule ?? module) === id
+          return <button key={id} className={'nav-item ' + (active ? 'nav-active' : '')}
+            type="button" aria-current={active ? 'page' : undefined}
+            onClick={() => {
+              setPlaying(false)
+              if (id === 'scheduling' || id === 'process') {
+                setResourceModule(null)
+                if (id !== module) choose(id, id === 'process' ? 'io' : 'staggered')
+              } else {
+                setResourceModule(id)
+              }
+            }}>
+            <Icon size={17} /><span>{label}</span>
           </button>
         })}
       </nav>
@@ -228,6 +238,7 @@ function App() {
     </aside>
 
     <main className="workspace">
+      {resourceModule ? <ResourceWorkbench key={resourceModule} module={resourceModule} /> : <>
       <header className="page-header">
         <div className="breadcrumb"><Boxes size={15} /> Simulator <span>/</span> {title}</div>
         <div className="page-intro"><div><h1>{title}</h1>
@@ -409,6 +420,7 @@ function App() {
         <label className="speed"><span>{speed.toFixed(1)}×</span><input type="range" min={0.5} max={4} step={0.5}
           value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Playback speed" /></label>
       </section>
+      </>}
     </main>
   </div>
 }

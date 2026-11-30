@@ -50,3 +50,28 @@ The runner checks every snapshot against PCB states, trace determinism, script
 replay prefix stability, malformed input, illegal state transitions, makespan
 accounting, and turnaround decomposition. The native strict build and Ubuntu
 24.04 WSL GCC builds with ASan and UBSan run the same checks.
+
+## Memory, deadlock, and performance fixtures
+
+The memory fixture creates free spans of 30, 15, and 35 units starting at 0,
+40, and 65. A request for 12 units goes to 0 (First), 40 (Best), or 65
+(Worst). The buddy fixture splits a 32-unit root down to 1, rounds 3 to 4,
+then frees both allocations. The five splits have five matching merges.
+Every replayed buddy free list is checked against the free leaves.
+
+The textbook page reference stream with three frames gives 15 FIFO faults,
+12 LRU faults, and 9 Optimal faults. The anomaly stream gives 9 FIFO faults
+with three frames and 10 with four.
+
+In the two-process circular wait, each process holds the sole unit of the
+resource the other requests. Adding one available unit of R1 lets P0 finish
+and release R0, so matrix detection clears the workload even though its graph
+still has a cycle. Giving each resource two fully held units preserves the
+deadlock. In the Banker example the finish order is P1, P3, P4, P0, P2.
+Granting P4's proposed (3,3,0) leaves Work at (0,0,2), which meets no remaining
+Need. The fixture checks that the request is denied and the matrices restored.
+
+For the three benchmarks, the two implementations must produce identical
+checksums at every reported size up to 100,000. Tests check counter totals
+and monotonic elapsed measurements without asserting a machine-specific
+speedup. FastAPI integration tests use the built engine for every module.

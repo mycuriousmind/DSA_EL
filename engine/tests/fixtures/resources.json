@@ -1,0 +1,26 @@
+{
+  "paging": {
+    "references":[7,0,1,2,0,3,0,4,2,3,0,3,2,1,2,0,1,7,0,1],
+    "frames":3,
+    "faults":[15,12,9]
+  },
+  "contiguous": {
+    "total":100,
+    "requests":[
+      {"op":"ALLOC","pid":1,"size":30},
+      {"op":"ALLOC","pid":2,"size":10},
+      {"op":"ALLOC","pid":3,"size":15},
+      {"op":"ALLOC","pid":4,"size":10},
+      {"op":"FREE","pid":1},
+      {"op":"FREE","pid":3},
+      {"op":"ALLOC","pid":5,"size":12}
+    ],
+    "addresses":[0,40,65]
+  },
+  "cycle": {"available":[0,0],"allocation":[[1,0],[0,1]],"request":[[0,1],[1,0]]},
+  "banker": {
+    "available":[3,3,2],
+    "allocation":[[0,1,0],[2,0,0],[3,0,2],[2,1,1],[0,0,2]],
+    "max":[[7,5,3],[3,2,2],[9,0,2],[2,2,2],[4,3,3]]
+  }
+}

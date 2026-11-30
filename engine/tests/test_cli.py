@@ -110,6 +110,9 @@ def main():
     assert not response["ok"] and response["error"]["code"] == "INVALID_INPUT"
     assert response["steps"] == []
     print("Phase 3 CLI fixtures, trace invariants, and validation passed")
+    from test_resources import verify_resources
+    verify_resources(engine, call)
+    print("Memory, deadlock, and performance CLI fixtures passed")
 
 
 if __name__ == "__main__":

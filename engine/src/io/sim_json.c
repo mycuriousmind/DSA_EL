@@ -1,5 +1,6 @@
 #include "sim_json.h"
 #include "os/sim_core.h"
+#include "os/showdown.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -243,18 +244,7 @@ static double ratio(int numerator, int denominator) {
     return denominator == 0 ? 0.0 : (double)numerator / denominator;
 }
 
-static void result(json_writer_t *w, const sim_request_t *r, const sim_state_t *s) {
-    json_write(w, "],\"result\":{\"algorithm\":\"%s\",\"processes\":", sim_algorithm_name(r->algorithm));
-    processes(w, s);
-    json_write(w, ",\"gantt\":[");
-    static const char *const kinds[] = {"PROCESS", "CS", "IDLE"};
-    for (int i = 0; i < s->segments; i++) {
-        const sim_segment_t *seg = &s->gantt[i];
-        json_write(w, "%s{\"kind\":\"%s\",\"start\":%d,\"end\":%d", i == 0 ? "" : ",",
-                   kinds[seg->kind], seg->start, seg->end);
-        if (seg->kind == SIM_PROCESS) json_write(w, ",\"pid\":%d", seg->pid);
-        json_write(w, "}");
-    }
+static void sim_metrics(json_writer_t *w, const sim_state_t *s) {
     int terminated = 0, completed = 0, responses = 0, waiting = 0, turnaround = 0, response = 0;
     for (const pcb_t *p = s->head; p != NULL; p = p->next) {
         if (p->end >= 0) {
@@ -268,14 +258,62 @@ static void result(json_writer_t *w, const sim_request_t *r, const sim_state_t *
             response += p->response;
         }
     }
-    json_write(w, "]},\"metrics\":{\"makespan\":%d,\"busy_time\":%d,\"idle_time\":%d,"
+    json_write(w, "{\"makespan\":%d,\"busy_time\":%d,\"idle_time\":%d,"
                "\"context_switch_time\":%d,\"context_switches\":%d,\"preemptions\":%d,"
                "\"terminated\":%d,\"completed\":%d,\"average_waiting\":%.12g,"
                "\"average_turnaround\":%.12g,\"average_response\":%.12g,"
-               "\"cpu_utilization\":%.12g,\"throughput\":%.12g},\"error\":null}\n",
+               "\"cpu_utilization\":%.12g,\"throughput\":%.12g}",
                s->t, s->busy, s->idle, s->switch_time, s->switches, s->preemptions,
                terminated, completed, ratio(waiting, terminated), ratio(turnaround, terminated),
                ratio(response, responses), ratio(s->busy, s->t), ratio(completed, s->t));
+}
+
+static void result(json_writer_t *w, const sim_request_t *r, const sim_state_t *s) {
+    json_write(w, "],\"result\":{\"algorithm\":\"%s\",\"processes\":", sim_algorithm_name(r->algorithm));
+    processes(w, s);
+    json_write(w, ",\"gantt\":[");
+    static const char *const kinds[] = {"PROCESS", "CS", "IDLE"};
+    for (int i = 0; i < s->segments; i++) {
+        const sim_segment_t *seg = &s->gantt[i];
+        json_write(w, "%s{\"kind\":\"%s\",\"start\":%d,\"end\":%d", i == 0 ? "" : ",",
+                   kinds[seg->kind], seg->start, seg->end);
+        if (seg->kind == SIM_PROCESS) json_write(w, ",\"pid\":%d", seg->pid);
+        json_write(w, "}");
+    }
+    json_write(w, "]},\"metrics\":");
+    sim_metrics(w, s);
+    json_write(w, ",\"error\":null}\n");
+}
+
+static sim_status_t compare(const sim_request_t *base, sim_state_t *state, json_writer_t *w) {
+    json_write(w, "{\"ok\":true,\"steps\":[],\"result\":{\"comparison\":[");
+    for (int i = SIM_FCFS; i <= SIM_MLFQ; i++) {
+        sim_request_t r = *base;
+        r.algorithm = (sim_algorithm_t)i;
+        int quantum = base->policies[0].quantum;
+        r.levels = 1;
+        r.policies[0] = (sim_policy_t){r.algorithm, quantum};
+        if (r.algorithm == SIM_MLQ) {
+            r.levels = 2;
+            r.policies[0] = (sim_policy_t){SIM_RR, quantum};
+            r.policies[1] = (sim_policy_t){SIM_FCFS, quantum};
+            for (int j = 0; j < r.process_count; j++) r.processes[j].class_id %= 2;
+            for (int j = 0; j < r.event_count; j++) r.events[j].process.class_id %= 2;
+        } else if (r.algorithm == SIM_MLFQ) {
+            r.levels = 3;
+            for (int j = 0; j < r.levels; j++) r.policies[j] = (sim_policy_t){SIM_RR, 2 << j};
+        }
+        double start = monotonic_milliseconds();
+        sim_status_t status = sim_run(&r, state, NULL, NULL);
+        double elapsed = monotonic_milliseconds() - start;
+        if (status != SIM_OK) return status;
+        json_write(w, "%s{\"algorithm\":\"%s\",\"milliseconds\":%.9g,\"metrics\":",
+                   i == SIM_FCFS ? "" : ",", sim_algorithm_name(r.algorithm), elapsed);
+        sim_metrics(w, state);
+        json_write(w, "}");
+    }
+    json_write(w, "]},\"metrics\":{},\"error\":null}\n");
+    return SIM_OK;
 }
 
 static int parse_state(const json_document_t *d, int token) {
@@ -304,7 +342,8 @@ static const char *transition(const json_document_t *d, int input, json_writer_t
 const char *sim_json(const json_document_t *d, int action, int config, int input,
                      bool process_module, json_writer_t *w, const char **code) {
     if (process_module && json_equals(d, action, "transition")) return transition(d, input, w);
-    if (!json_equals(d, action, "simulate")) {
+    bool comparison = !process_module && json_equals(d, action, "compare");
+    if (!comparison && !json_equals(d, action, "simulate")) {
         *code = "UNKNOWN_ACTION";
         return "Unsupported action for this module.";
     }
@@ -317,10 +356,15 @@ const char *sim_json(const json_document_t *d, int action, int config, int input
         *code = "OUT_OF_MEMORY";
         return "Could not allocate simulation state.";
     }
-    json_write(w, "{\"ok\":true,\"steps\":[");
-    trace_writer_t trace = {w, true};
-    sim_status_t status = sim_run(&request, state, snapshot, &trace);
-    if (status == SIM_OK) result(w, &request, state);
+    sim_status_t status;
+    if (comparison) {
+        status = compare(&request, state, w);
+    } else {
+        json_write(w, "{\"ok\":true,\"steps\":[");
+        trace_writer_t trace = {w, true};
+        status = sim_run(&request, state, snapshot, &trace);
+        if (status == SIM_OK) result(w, &request, state);
+    }
     free(state);
     switch (status) {
     case SIM_OK: return NULL;

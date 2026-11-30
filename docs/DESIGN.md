@@ -256,7 +256,44 @@ Vite serves the React app and proxies `/api` to FastAPI on loopback.
 complete envelope to the native executable. The bridge applies a timeout and
 preserves engine responses. The UI maintains a local replay cursor and uses
 the engine's timestamps, snapshots, and results for both dashboards.
-The navigation shows memory, deadlock, and performance as pending modules.
+Memory, deadlock, and performance use the same bridge and replay model.
+
+### Memory, deadlock, and performance endpoints
+
+- `memory/contiguous` takes `input.total` and `input.requests` (ALLOC with pid
+  and size, FREE with pid), plus `config.policy` (FIRST, BEST, WORST). Allocation
+  assigns one block per PID. External fragmentation is total free space minus the
+  largest free span. Exact-size contiguous allocation has zero internal fragmentation.
+- `memory/buddy` uses the same input, with a power-of-two total up to 4096 and
+  optional power-of-two `config.min_block`. The binary tree uses indexed children.
+  Free lists hold node indices by order. Equal-size candidates use list order.
+- `memory/paging` takes `input.frames`, `input.references`, and
+  `config.algorithm` (FIFO, LRU, OPTIMAL). Empty frame slots are null, and
+  OPTIMAL breaks victim ties by the lowest frame index. Contiguous and paging
+  results include a same-workload comparison.
+- `deadlock/detect` takes `available`, `allocation`, and `request` in input.
+  Row and column IDs are zero-based. The graph is derived from nonzero matrix
+  entries. Resource totals are available plus allocated units. The matrix
+  result is authoritative. `deadlock/banker` substitutes `max` for the request
+  matrix and accepts optional `claim: {pid, resources}`. `deadlock/recover`
+  uses detection input plus `recovery: {strategy, pid?, resource?, amount?}`.
+  Strategies are TERMINATE_ONE, TERMINATE_ALL, and PREEMPT. Unspecified
+  termination chooses the lowest deadlocked row. Preemption models rollback of
+  the victim to its pre-allocation state for the released units and preserves
+  its outstanding request. Detection reruns on the resulting matrices.
+- `showdown/showdown` takes `input.kind` (QUEUE, PRIORITY, LRU) and `input.n`
+  (1–100000) plus an optional non-negative `seed` for Priority and LRU.
+  Both implementations consume the same deterministic workload
+  and report counters, a checksum, elapsed monotonic time, and complexity.
+  Comparison points use the subset of 100, 1000, and 10000 below N, plus N.
+- `scheduling/compare` takes the scheduling workload and common settings,
+  and returns one engine metric row per algorithm. MLQ defaults to two queues,
+  with classes mapped to those queues by class modulo 2 for this comparison.
+
+Memory snapshots show blocks, buddy-tree paths, free orders, or paging frames
+and recency. Deadlock snapshots show active graph vertices or work, finish,
+and sequence vectors. CLI boundaries cap memory workloads at 128 allocation
+operations or 1024 references, page frames at 64, and matrices at 16 by 16.
 
 ## 8. Build and verification
 

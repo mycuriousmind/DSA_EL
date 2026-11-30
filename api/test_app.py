@@ -1,10 +1,25 @@
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from api import app as bridge
 
 client = TestClient(bridge.app)
+
+
+@pytest.mark.parametrize(("path", "inputs", "expected"), [
+    ("memory/paging", {"frames": 2, "references": [1, 2, 1]}, {"hits": 1, "faults": 2}),
+    ("deadlock/detect", {"available": [0, 0], "allocation": [[1, 0], [0, 1]],
+                         "request": [[0, 1], [1, 0]]}, {"safe": False, "unfinished": 2}),
+    ("showdown/showdown", {"kind": "QUEUE", "n": 100}, {"workload_size": 100}),
+])
+def test_resource_modules(path, inputs, expected):
+    response = client.post("/api/" + path, json={"input": inputs})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["steps"]
+    assert expected.items() <= body["metrics"].items()
 
 
 def test_simulate():

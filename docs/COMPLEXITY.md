@@ -26,3 +26,22 @@ The hash table uses separate chaining and doubles before insertion would exceed 
 `pointer_moves` counts structural link/index or owned-buffer moves, and `node_visits`
 counts nodes inspected during a traversal. Showdown documentation will define the
 exact workload boundaries used when reporting them.
+
+## Simulator workloads
+
+Contiguous allocation scans a list of blocks in O(B). Buddy allocation finds
+an available size order and splits along a tree path. Buddy release uses XOR to
+locate its sibling, with a per-order list scan to unlink a free buddy. The
+visualization serializes all current leaves after each event. FIFO replacement
+scans frames on lookup and evicts from a ring. LRU uses average O(1) hash lookup
+and doubly linked node updates, plus O(F) snapshot formatting. Optimal can look
+through the rest of the reference string for each frame on a full-frame fault.
+Iterative graph traversal takes O(V + E) after adjacency construction. Matrix
+finish simulation takes O(P²R) in the worst case.
+
+Showdown compares a shifting array with a linked queue, a sorted array with
+a binary heap, and a list scan with hash-backed LRU. The active working set is
+at most 256 elements. The queue drains in FIFO order, priority contenders sort
+identical batches with deterministic ties, and LRU contenders consume the same
+page stream. Counters describe logical data movement and visits, while measured
+time includes structure setup and teardown and excludes JSON serialization.

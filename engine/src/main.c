@@ -1,4 +1,5 @@
 #include "io/sim_json.h"
+#include "io/module_json.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +14,9 @@ static const char *dispatch(const json_document_t *d, json_writer_t *w, const ch
         return "Expected module and action strings, an input object, and optional config object.";
     }
     bool process = json_equals(d, module, "process");
+    if (json_equals(d, module, "memory")) return memory_json(d, action, config, input, w, code);
+    if (json_equals(d, module, "deadlock")) return deadlock_json(d, action, input, w, code);
+    if (json_equals(d, module, "showdown")) return showdown_json(d, action, input, w, code);
     if (!process && !json_equals(d, module, "scheduling")) {
         *code = "UNKNOWN_MODULE";
         return "This engine build does not support the requested module.";

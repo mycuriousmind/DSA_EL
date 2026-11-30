@@ -9,7 +9,14 @@ step snapshots; FastAPI transports JSON; React replays the trace.
 CPU Scheduling supports all seven engine policies, an editable workload, an
 animated CPU timeline, live queues, and timing charts. Process Management adds
 a state diagram, PCB inspection, and scripted actions at the current replay tick.
-Memory, Deadlock, and Performance & DSA are reserved for later engine work.
+
+- **Memory** compares contiguous fit policies and page replacement, replays buddy
+  splits and merges, and includes a FIFO Belady's anomaly demo.
+- **Deadlock** pairs a resource allocation graph with matrix detection, Banker's
+  safety and request checks, and recovery snapshots.
+- **Performance & DSA** compares the CPU schedulers on shared inputs, measures
+  data-structure operations at multiple workload sizes, and replays heap, ring,
+  and LRU snapshots.
 
 ## Run the web app
 
