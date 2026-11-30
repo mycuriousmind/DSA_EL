@@ -249,6 +249,15 @@ immediately. Limits are 64 total processes (including creates), 128 script event
 31 bursts per process, 8 queue levels, 10,000 simulated ticks, and a 1 MiB request.
 An exceeded simulation horizon returns `INVALID_INPUT`.
 
+### Local web interface
+
+Vite serves the React app and proxies `/api` to FastAPI on loopback.
+`POST /api/{module}/{action}` takes `config` and `input`, then forwards the
+complete envelope to the native executable. The bridge applies a timeout and
+preserves engine responses. The UI maintains a local replay cursor and uses
+the engine's timestamps, snapshots, and results for both dashboards.
+The navigation shows memory, deadlock, and performance as pending modules.
+
 ## 8. Build and verification
 
 The default engine build uses `-std=c11 -Wall -Wextra -Werror`. `make test` runs all
